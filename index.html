@@ -1,452 +1,673 @@
-import json
-import os
-from kivy.app import App
-from kivy.core.window import Window
-from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.floatlayout import FloatLayout
-from kivy.uix.label import Label
-from kivy.uix.button import Button
-from kivy.uix.textinput import TextInput
-from kivy.uix.popup import Popup
-from kivy.uix.scrollview import ScrollView
-from kivy.graphics import Color, Rectangle, RoundedRectangle, PushMatrix, PopMatrix, Scale
-from kivy.metrics import dp, sp
-from kivy.properties import NumericProperty, StringProperty
-from kivy.animation import Animation
-from kivy.clock import Clock
-from datetime import datetime
-
-# ---------- Colors (bright, playful pink theme) ----------
-BG_COLOR       = (0.988, 0.965, 0.976, 1)   # soft blush-white background
-HEADER_COLOR   = (0.914, 0.204, 0.510, 1)   # vivid pink header
-CARD_COLOR     = (0.988, 0.867, 0.929, 1)   # pale pink card
-BUTTON_COLOR   = (0.965, 0.475, 0.686, 1)   # bright pink buttons
-BUTTON_DOWN    = (0.882, 0.322, 0.549, 1)   # pressed state, deeper pink
-EXIT_COLOR     = (0.988, 0.412, 0.478, 1)   # lively coral-red (unchanged)
-EXIT_DOWN      = (0.882, 0.298, 0.365, 1)   # (unchanged)
-GREEN_TEXT     = (0.129, 0.741, 0.522, 1)   # fresh green balance
-RED_TEXT       = (0.918, 0.294, 0.361, 1)   # flash color for withdrawals
-GREY_TEXT      = (0.408, 0.404, 0.463, 1)   # medium slate-grey
-TEXT_DARK      = (0.145, 0.145, 0.196, 1)   # near-black text for light bg
-TEXT_WHITE     = (1, 1, 1, 1)               # white text for colored surfaces
-
-
-def sp_header():
-    """Font size for the header title."""
-    return '22sp'
-
-
-class ColoredBoxLayout(BoxLayout):
-    def __init__(self, bg=BG_COLOR, **kwargs):
-        super().__init__(**kwargs)
-        with self.canvas.before:
-            Color(*bg)
-            self.rect = Rectangle(size=self.size, pos=self.pos)
-        self.bind(size=self._update_rect, pos=self._update_rect)
-
-    def _update_rect(self, *args):
-        self.rect.size = self.size
-        self.rect.pos = self.pos
-
-
-class RoundedCard(BoxLayout):
-    def __init__(self, bg=CARD_COLOR, radius=18, **kwargs):
-        super().__init__(**kwargs)
-        with self.canvas.before:
-            Color(*bg)
-            self.rect = RoundedRectangle(size=self.size, pos=self.pos, radius=[radius])
-        self.bind(size=self._update_rect, pos=self._update_rect)
-
-    def _update_rect(self, *args):
-        self.rect.size = self.size
-        self.rect.pos = self.pos
-
-
-class BankButton(Button):
-    """A button with a color change AND a satisfying press-scale bounce,
-    so tapping it visibly 'stands out' instead of feeling static."""
-
-    btn_scale = NumericProperty(1.0)
-
-    def __init__(self, bg=BUTTON_COLOR, bg_down=BUTTON_DOWN, radius=14, **kwargs):
-        super().__init__(**kwargs)
-        self.background_normal = ''
-        self.background_down = ''
-        self.background_color = (0, 0, 0, 0)
-        self._bg = bg
-        self._bg_down = bg_down
-        with self.canvas.before:
-            PushMatrix()
-            self.scale_instr = Scale(1, 1, 1)
-            self.color_instr = Color(*bg)
-            self.rect = RoundedRectangle(size=self.size, pos=self.pos, radius=[radius])
-        with self.canvas.after:
-            PopMatrix()
-        self.bind(size=self._update_rect, pos=self._update_rect, state=self._update_state)
-
-    def _update_rect(self, *args):
-        self.rect.size = self.size
-        self.rect.pos = self.pos
-        self.scale_instr.origin = self.center
-
-    def on_btn_scale(self, instance, value):
-        self.scale_instr.x = value
-        self.scale_instr.y = value
-
-    def _update_state(self, *args):
-        if self.state == 'down':
-            self.color_instr.rgba = self._bg_down
-            try:
-                Animation.cancel_all(self, 'btn_scale')
-                Animation(btn_scale=0.93, duration=0.06, t='out_quad').start(self)
-            except Exception as e:
-                print(f"[AlliBank] button press animation failed: {e}")
-        else:
-            self.color_instr.rgba = self._bg
-            try:
-                Animation.cancel_all(self, 'btn_scale')
-                Animation(btn_scale=1.0, duration=0.15, t='out_back').start(self)
-            except Exception as e:
-                print(f"[AlliBank] button release animation failed: {e}")
-
-
-class Toast(Label):
-    """A small floating confirmation message that fades in, holds, then
-    fades out — used to show exactly what action was just taken."""
-
-    def __init__(self, text, bg=(0.129, 0.741, 0.522, 1), **kwargs):
-        super().__init__(text=text, font_size='15sp', bold=True, color=TEXT_WHITE,
-                          size_hint=(None, None), **kwargs)
-        with self.canvas.before:
-            self._color_instr = Color(*bg)
-            self._rect = RoundedRectangle(size=self.size, pos=self.pos, radius=[21])
-        self.bind(pos=self._update_rect, size=self._update_rect,
-                  texture_size=self._on_texture_size)
-        self.opacity = 0
-
-    def _on_texture_size(self, instance, value):
-        self.size = (value[0] + dp(32), dp(42))
-
-    def _update_rect(self, *args):
-        self._rect.size = self.size
-        self._rect.pos = self.pos
-
-
-class AlliBankApp(App):
-    balance = NumericProperty(1000.00)
-    username = StringProperty("Alli")
-
-    # Name of the JSON file used to persist balance / history between runs
-    DATA_FILENAME = "alli_bank_data.json"
-
-    def build(self):
-        Window.clearcolor = BG_COLOR
-        self.history = []
-
-        # Load any previously saved balance/history before building the UI
-        self._load_data()
-
-        # FloatLayout root lets us float toast notifications on top of
-        # everything else without disturbing the main layout.
-        self.root_float = FloatLayout()
-
-        root = ColoredBoxLayout(orientation='vertical', bg=BG_COLOR)
-
-        # ---------- Header (fixed height, small % of screen) ----------
-        header = ColoredBoxLayout(bg=HEADER_COLOR, size_hint=(1, 0.08))
-        header.add_widget(Label(text="ALLI'S BANK", font_size=sp_header(),
-                                 bold=True, color=TEXT_WHITE))
-        root.add_widget(header)
-
-        # ---------- Body: everything else, proportionally sized ----------
-        body = BoxLayout(orientation='vertical', size_hint=(1, 0.92),
-                          padding=(dp(20), dp(10), dp(20), dp(14)), spacing=dp(4))
-
-        # Welcome text block (small)
-        welcome_block = BoxLayout(orientation='vertical', size_hint=(1, 0.16))
-        welcome_block.add_widget(Label(text="Welcome Back", font_size='16sp',
-                                        color=GREY_TEXT))
-        self.name_label = Label(text=self.username, font_size='30sp', bold=True,
-                                 color=TEXT_DARK)
-        welcome_block.add_widget(self.name_label)
-        body.add_widget(welcome_block)
-
-        # Balance card
-        card = RoundedCard(bg=CARD_COLOR, orientation='vertical',
-                            size_hint=(1, 0.22), padding=dp(10), spacing=dp(2))
-        card.add_widget(Label(text="Current Balance", font_size='14sp',
-                               color=TEXT_DARK))
-        self.balance_label = Label(text=self._format_balance(), font_size='28sp',
-                                    bold=True, color=GREEN_TEXT)
-        card.add_widget(self.balance_label)
-        self.account_label = Label(text=f"Account: {self.username}", font_size='12sp',
-                                    color=GREY_TEXT)
-        card.add_widget(self.account_label)
-        body.add_widget(card)
-
-        # small spacer
-        body.add_widget(BoxLayout(size_hint=(1, 0.03)))
-
-        # Buttons block: 5 equal-height buttons filling remaining space
-        btn_block = BoxLayout(orientation='vertical', size_hint=(1, 0.59), spacing=dp(8))
-
-        btn_deposit = BankButton(text="Deposit", font_size='16sp')
-        btn_deposit.bind(on_release=self.open_deposit)
-
-        btn_withdraw = BankButton(text="Withdraw", font_size='16sp')
-        btn_withdraw.bind(on_release=self.open_withdraw)
-
-        btn_history = BankButton(text="History", font_size='16sp')
-        btn_history.bind(on_release=self.open_history)
-
-        btn_settings = BankButton(text="Settings", font_size='16sp')
-        btn_settings.bind(on_release=self.open_settings)
-
-        btn_exit = BankButton(text="Exit", font_size='16sp',
-                               bg=EXIT_COLOR, bg_down=EXIT_DOWN)
-        btn_exit.bind(on_release=self.confirm_exit)
-
-        for b in (btn_deposit, btn_withdraw, btn_history, btn_settings, btn_exit):
-            btn_block.add_widget(b)
-
-        body.add_widget(btn_block)
-        root.add_widget(body)
-
-        self.root_float.add_widget(root)
-        return self.root_float
-
-    # ---------- Toast notifications ----------
-    def _show_toast(self, text, bg=GREEN_TEXT):
-        try:
-            toast = Toast(text=text, bg=bg)
-            toast.pos_hint = {'center_x': 0.5}
-            toast.y = dp(30)
-            self.root_float.add_widget(toast)
-
-            anim_in = Animation(opacity=1, duration=0.18, t='out_quad')
-            anim_hold = Animation(duration=1.1)
-            anim_out = Animation(opacity=0, duration=0.35, t='in_quad')
-
-            def remove_toast(*a):
-                if toast.parent:
-                    self.root_float.remove_widget(toast)
-
-            (anim_in + anim_hold + anim_out).start(toast)
-            Clock.schedule_once(remove_toast, 1.7)
-        except Exception as e:
-            print(f"[AlliBank] toast display failed: {e}")
-
-    def _pulse_balance(self, flash_color):
-        try:
-            Animation.cancel_all(self.balance_label, 'color')
-            anim = (Animation(color=flash_color, duration=0.001) +
-                    Animation(color=GREEN_TEXT, duration=0.45, t='out_quad'))
-            anim.start(self.balance_label)
-        except Exception as e:
-            print(f"[AlliBank] balance pulse animation failed: {e}")
-
-    # ---------- Persistence ----------
-    def _data_filepath(self):
-        # Save next to the script itself rather than user_data_dir —
-        # more predictable/writable across Pydroid setups on Android.
-        script_dir = os.path.dirname(os.path.abspath(__file__))
-        return os.path.join(script_dir, self.DATA_FILENAME)
-
-    def _load_data(self):
-        path = self._data_filepath()
-        if not os.path.exists(path):
-            return
-        try:
-            with open(path, "r") as f:
-                data = json.load(f)
-            self.balance = float(data.get("balance", self.balance))
-            self.username = data.get("username", self.username)
-            self.history = data.get("history", [])
-        except (json.JSONDecodeError, ValueError, OSError) as e:
-            print(f"[AlliBank] Failed to load save file: {e}")
-
-    def _save_data(self):
-        path = self._data_filepath()
-        data = {
-            "balance": self.balance,
-            "username": self.username,
-            "history": self.history,
-        }
-        try:
-            with open(path, "w") as f:
-                json.dump(data, f)
-        except OSError as e:
-            print(f"[AlliBank] Failed to save data: {e}")
-            self._message_popup("Save Failed", f"Could not save data:\n{e}")
-
-    # ---------- Helpers ----------
-    def _format_balance(self):
-        return f"\u20B1{self.balance:,.2f}"
-
-    def _refresh_balance(self):
-        self.balance_label.text = self._format_balance()
-
-    def _log(self, kind, amount):
-        ts = datetime.now().strftime("%b %d, %I:%M %p")
-        self.history.insert(0, (kind, amount, ts))
-        self.history = self.history[:100]
-
-    # ---------- Deposit ----------
-    def open_deposit(self, *args):
-        self._amount_popup("Deposit", self.do_deposit)
-
-    def do_deposit(self, amount):
-        self.balance += amount
-        self._log("Deposit", amount)
-        self._refresh_balance()
-        self._save_data()
-        self._pulse_balance(GREEN_TEXT)
-        self._show_toast(f"+ \u20B1{amount:,.2f} deposited", bg=GREEN_TEXT)
-
-    # ---------- Withdraw ----------
-    def open_withdraw(self, *args):
-        self._amount_popup("Withdraw", self.do_withdraw)
-
-    def do_withdraw(self, amount):
-        if amount > self.balance:
-            self._message_popup("Insufficient Funds",
-                                 "You don't have enough balance for this withdrawal.")
-            return
-        self.balance -= amount
-        self._log("Withdraw", amount)
-        self._refresh_balance()
-        self._save_data()
-        self._pulse_balance(RED_TEXT)
-        self._show_toast(f"- \u20B1{amount:,.2f} withdrawn", bg=RED_TEXT)
-
-    # ---------- History ----------
-    def open_history(self, *args):
-        layout = BoxLayout(orientation='vertical', padding=dp(16), spacing=dp(8))
-
-        scroll = ScrollView(size_hint=(1, 1))
-        list_box = BoxLayout(orientation='vertical', size_hint_y=None, spacing=dp(6))
-        list_box.bind(minimum_height=list_box.setter('height'))
-
-        if not self.history:
-            list_box.add_widget(Label(text="No transactions yet",
-                                       size_hint_y=None, height=dp(30),
-                                       color=GREY_TEXT))
-        else:
-            for kind, amount, ts in self.history:
-                sign = "+" if kind == "Deposit" else "-"
-                row = Label(
-                    text=f"{ts}   {kind}   {sign}\u20B1{amount:,.2f}",
-                    size_hint_y=None, height=dp(30),
-                    color=TEXT_DARK
-                )
-                list_box.add_widget(row)
-
-        scroll.add_widget(list_box)
-        layout.add_widget(scroll)
-
-        close_btn = Button(text="Close", size_hint=(1, None), height=dp(45))
-        layout.add_widget(close_btn)
-
-        popup = Popup(title="Transaction History", content=layout, size_hint=(0.8, 0.5))
-        close_btn.bind(on_release=popup.dismiss)
-        popup.open()
-
-    # ---------- Settings ----------
-    def open_settings(self, *args):
-        layout = BoxLayout(orientation='vertical', padding=dp(16), spacing=dp(12))
-        layout.add_widget(Label(text="Change display name", size_hint=(1, None), height=dp(30)))
-
-        input_field = TextInput(text=self.username, multiline=False,
-                                 font_size=dp(20), size_hint=(1, None), height=dp(50))
-        layout.add_widget(input_field)
-
-        btn_row = BoxLayout(size_hint=(1, None), height=dp(50), spacing=dp(10))
-        confirm_btn = Button(text="Save")
-        cancel_btn = Button(text="Cancel")
-        btn_row.add_widget(cancel_btn)
-        btn_row.add_widget(confirm_btn)
-        layout.add_widget(btn_row)
-
-        popup = Popup(title="Settings", content=layout, size_hint=(0.85, 0.4))
-
-        def save(*a):
-            new_name = input_field.text.strip()
-            if new_name:
-                self.username = new_name
-                self.name_label.text = new_name
-                self.account_label.text = f"Account: {new_name}"
-                self._save_data()
-                self._show_toast(f"Name updated to {new_name}", bg=HEADER_COLOR)
-            popup.dismiss()
-
-        confirm_btn.bind(on_release=save)
-        cancel_btn.bind(on_release=popup.dismiss)
-        popup.open()
-
-    # ---------- Exit ----------
-    def confirm_exit(self, *args):
-        layout = BoxLayout(orientation='vertical', padding=dp(16), spacing=dp(12))
-        layout.add_widget(Label(text="Are you sure you want to exit?"))
-
-        btn_row = BoxLayout(size_hint=(1, None), height=dp(50), spacing=dp(10))
-        yes_btn = Button(text="Exit")
-        no_btn = Button(text="Cancel")
-        btn_row.add_widget(no_btn)
-        btn_row.add_widget(yes_btn)
-        layout.add_widget(btn_row)
-
-        popup = Popup(title="Confirm Exit", content=layout, size_hint=(0.85, 0.35))
-
-        def do_exit(*a):
-            popup.dismiss()
-            self.stop()
-
-        yes_btn.bind(on_release=do_exit)
-        no_btn.bind(on_release=popup.dismiss)
-        popup.open()
-
-    # ---------- Shared amount-entry popup ----------
-    def _amount_popup(self, title, on_confirm):
-        layout = BoxLayout(orientation='vertical', padding=dp(16), spacing=dp(12))
-        input_field = TextInput(hint_text="Enter amount", multiline=False,
-                                 input_filter='float', font_size=dp(20),
-                                 size_hint=(1, None), height=dp(50))
-        layout.add_widget(input_field)
-
-        btn_row = BoxLayout(size_hint=(1, None), height=dp(50), spacing=dp(10))
-        confirm_btn = Button(text="Confirm")
-        cancel_btn = Button(text="Cancel")
-        btn_row.add_widget(cancel_btn)
-        btn_row.add_widget(confirm_btn)
-        layout.add_widget(btn_row)
-
-        popup = Popup(title=title, content=layout, size_hint=(0.75, 0.28))
-
-        def confirm(*a):
-            try:
-                amount = float(input_field.text)
-                if amount <= 0:
-                    raise ValueError
-            except ValueError:
-                input_field.hint_text = "Enter a valid amount"
-                input_field.text = ""
-                return
-            on_confirm(amount)
-            popup.dismiss()
-
-        confirm_btn.bind(on_release=confirm)
-        cancel_btn.bind(on_release=popup.dismiss)
-        popup.open()
-
-    def _message_popup(self, title, message):
-        layout = BoxLayout(orientation='vertical', padding=dp(16), spacing=dp(12))
-        layout.add_widget(Label(text=message))
-        close_btn = Button(text="OK", size_hint=(1, None), height=dp(45))
-        layout.add_widget(close_btn)
-        popup = Popup(title=title, content=layout, size_hint=(0.85, 0.4))
-        close_btn.bind(on_release=popup.dismiss)
-        popup.open()
-
-
-if __name__ == "__main__":
-    AlliBankApp().run()
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Alli's Bank</title>
+<style>
+:root{
+  --bg:        #fcf6f9;
+  --header:    #e93482;
+  --card:      #fcdded;
+  --btn:       #f679af;
+  --btn-down:  #e152a1;
+  --exit:      #fc6979;
+  --exit-down: #e14c5d;
+  --green:     #21bd85;
+  --red:       #ea4b5c;
+  --grey:      #686776;
+  --dark:      #252532;
+  --white:     #ffffff;
+}
+
+*{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body{
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: var(--dark);
+  overflow: hidden;
+}
+
+#app-root{
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  max-width: 480px;
+  margin: 0 auto;
+  background: var(--bg);
+}
+
+/* ---------- Header ---------- */
+#header{
+  flex: 0 0 8%;
+  min-height: 56px;
+  background: var(--header);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#header h1{
+  color: var(--white);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  margin: 0;
+}
+
+/* ---------- Body ---------- */
+#body{
+  flex: 1 1 92%;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 20px 14px;
+  min-height: 0;
+}
+
+#welcome-block{
+  flex: 0 0 auto;
+  padding: 6px 0;
+}
+#welcome-label{
+  margin: 0;
+  font-size: 16px;
+  color: var(--grey);
+}
+#name-label{
+  margin: 2px 0 0;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--dark);
+}
+
+.card{
+  background: var(--card);
+  border-radius: 18px;
+  padding: 14px 16px;
+}
+
+#balance-card{
+  flex: 0 0 auto;
+  margin: 8px 0;
+}
+#balance-caption{
+  margin: 0;
+  font-size: 14px;
+  color: var(--dark);
+}
+#balance-label{
+  margin: 2px 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--green);
+  transition: color 0.1s;
+}
+#account-label{
+  margin: 0;
+  font-size: 12px;
+  color: var(--grey);
+}
+
+#btn-block{
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  min-height: 0;
+}
+
+.bank-btn{
+  flex: 1 1 0;
+  min-height: 44px;
+  border: none;
+  border-radius: 14px;
+  background: var(--btn);
+  color: var(--white);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transform: scale(1);
+  transition: transform 0.06s ease-out, background-color 0.05s;
+}
+.bank-btn:active{
+  background: var(--btn-down);
+  transform: scale(0.93);
+}
+.exit-btn{
+  background: var(--exit);
+}
+.exit-btn:active{
+  background: var(--exit-down);
+}
+
+/* ---------- Toast ---------- */
+#toast-container{
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 30px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 50;
+}
+.toast{
+  background: var(--green);
+  color: var(--white);
+  font-size: 15px;
+  font-weight: 700;
+  padding: 10px 16px;
+  border-radius: 21px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.18s ease-out, transform 0.18s ease-out;
+  white-space: nowrap;
+}
+.toast.show{
+  opacity: 1;
+  transform: translateY(0);
+}
+.toast.hide{
+  opacity: 0;
+  transition: opacity 0.35s ease-in;
+}
+
+/* ---------- Modal ---------- */
+#modal-overlay{
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 15, 25, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+#modal-overlay.hidden{
+  display: none;
+}
+.popup{
+  display: none;
+  background: var(--white);
+  border-radius: 16px;
+  padding: 20px;
+  width: 100%;
+  max-width: 340px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.popup.wide{
+  max-width: 380px;
+}
+.popup.active{
+  display: block;
+}
+.popup h3{
+  margin: 0 0 14px;
+  font-size: 17px;
+  color: var(--dark);
+}
+
+.popup input[type="text"]{
+  width: 100%;
+  height: 44px;
+  border: 1px solid #e3d9df;
+  border-radius: 10px;
+  padding: 0 12px;
+  font-size: 16px;
+  color: var(--dark);
+  background: #fbf9fa;
+  margin-bottom: 4px;
+}
+.popup input[type="text"]:focus{
+  outline: 2px solid var(--btn);
+  border-color: transparent;
+}
+
+.settings-label{
+  display: block;
+  font-size: 14px;
+  color: var(--grey);
+  margin-bottom: 8px;
+}
+
+.popup-btn-row{
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+.popup-btn-row.single{
+  justify-content: stretch;
+}
+.popup-btn{
+  flex: 1;
+  height: 44px;
+  border: none;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  background: #e9e7ee;
+  color: var(--dark);
+}
+.popup-btn.confirm{
+  background: var(--btn);
+  color: var(--white);
+}
+.popup-btn.exit-confirm{
+  background: var(--exit);
+  color: var(--white);
+}
+.popup-btn:active{
+  filter: brightness(0.92);
+}
+
+#message-popup-text{
+  color: var(--dark);
+  font-size: 15px;
+  margin: 0;
+}
+
+#history-list{
+  max-height: 45vh;
+  overflow-y: auto;
+}
+.history-row{
+  padding: 8px 0;
+  font-size: 14px;
+  color: var(--dark);
+  border-bottom: 1px solid #f1eaee;
+}
+.history-empty{
+  color: var(--grey);
+  font-size: 14px;
+  padding: 10px 0;
+}
+
+#settings-debug{
+  margin-top: 14px;
+  font-size: 11px;
+  color: var(--grey);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+@media (prefers-reduced-motion: reduce){
+  *{ transition: none !important; animation: none !important; }
+}
+
+</style>
+</head>
+<body>
+
+  <div id="app-root">
+
+    <!-- Header -->
+    <header id="header">
+      <h1>ALLI'S BANK</h1>
+    </header>
+
+    <!-- Body -->
+    <main id="body">
+
+      <!-- Welcome block -->
+      <section id="welcome-block">
+        <p id="welcome-label">Welcome Back</p>
+        <h2 id="name-label">Alli</h2>
+      </section>
+
+      <!-- Balance card -->
+      <section id="balance-card" class="card">
+        <p id="balance-caption">Current Balance</p>
+        <h2 id="balance-label">₱0.00</h2>
+        <p id="account-label">Account: Alli</p>
+      </section>
+
+      <!-- Buttons -->
+      <section id="btn-block">
+        <button class="bank-btn" id="btn-deposit">Deposit</button>
+        <button class="bank-btn" id="btn-withdraw">Withdraw</button>
+        <button class="bank-btn" id="btn-history">History</button>
+        <button class="bank-btn" id="btn-settings">Settings</button>
+        <button class="bank-btn exit-btn" id="btn-exit">Exit</button>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Toast container -->
+  <div id="toast-container"></div>
+
+  <!-- Generic modal overlay -->
+  <div id="modal-overlay" class="hidden">
+
+    <!-- Amount entry popup (deposit / withdraw) -->
+    <div class="popup" id="amount-popup">
+      <h3 id="amount-popup-title">Deposit</h3>
+      <input type="text" inputmode="decimal" id="amount-input" placeholder="Enter amount">
+      <div class="popup-btn-row">
+        <button class="popup-btn cancel" id="amount-cancel">Cancel</button>
+        <button class="popup-btn confirm" id="amount-confirm">Confirm</button>
+      </div>
+    </div>
+
+    <!-- Message popup (errors / insufficient funds) -->
+    <div class="popup" id="message-popup">
+      <h3 id="message-popup-title">Notice</h3>
+      <p id="message-popup-text"></p>
+      <div class="popup-btn-row single">
+        <button class="popup-btn confirm" id="message-ok">OK</button>
+      </div>
+    </div>
+
+    <!-- History popup -->
+    <div class="popup wide" id="history-popup">
+      <h3>Transaction History</h3>
+      <div id="history-list"></div>
+      <div class="popup-btn-row single">
+        <button class="popup-btn confirm" id="history-close">Close</button>
+      </div>
+    </div>
+
+    <!-- Settings popup -->
+    <div class="popup wide" id="settings-popup">
+      <h3>Settings</h3>
+      <label class="settings-label">Change display name</label>
+      <input type="text" id="settings-input">
+      <div class="popup-btn-row">
+        <button class="popup-btn cancel" id="settings-cancel">Cancel</button>
+        <button class="popup-btn confirm" id="settings-save">Save</button>
+      </div>
+      <p id="settings-debug"></p>
+    </div>
+
+    <!-- Exit confirm popup -->
+    <div class="popup" id="exit-popup">
+      <h3>Are you sure you want to exit?</h3>
+      <div class="popup-btn-row">
+        <button class="popup-btn cancel" id="exit-cancel">Cancel</button>
+        <button class="popup-btn exit-confirm" id="exit-confirm">Exit</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "alli_bank_data";
+
+  const state = {
+    balance: 1000.00,
+    username: "Alli",
+    history: [] // { kind, amount, ts }
+  };
+
+  // ---------- DOM refs ----------
+  const nameLabel = document.getElementById("name-label");
+  const balanceLabel = document.getElementById("balance-label");
+  const accountLabel = document.getElementById("account-label");
+
+  const overlay = document.getElementById("modal-overlay");
+  const popups = {
+    amount: document.getElementById("amount-popup"),
+    message: document.getElementById("message-popup"),
+    history: document.getElementById("history-popup"),
+    settings: document.getElementById("settings-popup"),
+    exit: document.getElementById("exit-popup"),
+  };
+
+  const amountTitle = document.getElementById("amount-popup-title");
+  const amountInput = document.getElementById("amount-input");
+  const amountConfirm = document.getElementById("amount-confirm");
+  const amountCancel = document.getElementById("amount-cancel");
+
+  const messageTitle = document.getElementById("message-popup-title");
+  const messageText = document.getElementById("message-popup-text");
+  const messageOk = document.getElementById("message-ok");
+
+  const historyList = document.getElementById("history-list");
+  const historyClose = document.getElementById("history-close");
+
+  const settingsInput = document.getElementById("settings-input");
+  const settingsSave = document.getElementById("settings-save");
+  const settingsCancel = document.getElementById("settings-cancel");
+  const settingsDebug = document.getElementById("settings-debug");
+
+  const exitCancel = document.getElementById("exit-cancel");
+  const exitConfirm = document.getElementById("exit-confirm");
+
+  const toastContainer = document.getElementById("toast-container");
+
+  let pendingConfirmCallback = null;
+
+  // ---------- Persistence ----------
+  function loadData() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (typeof data.balance === "number") state.balance = data.balance;
+      if (typeof data.username === "string") state.username = data.username;
+      if (Array.isArray(data.history)) state.history = data.history;
+    } catch (e) {
+      console.warn("[AlliBank] Failed to load save data:", e);
+    }
+  }
+
+  function saveData() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        balance: state.balance,
+        username: state.username,
+        history: state.history
+      }));
+    } catch (e) {
+      console.warn("[AlliBank] Failed to save data:", e);
+      showMessagePopup("Save Failed", "Could not save data: " + e.message);
+    }
+  }
+
+  // ---------- Helpers ----------
+  function formatBalance(v) {
+    return "\u20B1" + v.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function refreshBalance() {
+    balanceLabel.textContent = formatBalance(state.balance);
+  }
+
+  function refreshIdentity() {
+    nameLabel.textContent = state.username;
+    accountLabel.textContent = "Account: " + state.username;
+  }
+
+  function logTransaction(kind, amount) {
+    const ts = new Date().toLocaleString("en-US", {
+      month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true
+    });
+    state.history.unshift({ kind, amount, ts });
+    state.history = state.history.slice(0, 100);
+  }
+
+  function pulseBalance(color) {
+    balanceLabel.style.transition = "none";
+    balanceLabel.style.color = color;
+    // force reflow so the transition re-applies
+    void balanceLabel.offsetWidth;
+    balanceLabel.style.transition = "color 0.45s ease-out";
+    balanceLabel.style.color = "#21bd85";
+  }
+
+  // ---------- Toasts ----------
+  function showToast(text, bg) {
+    const toast = document.createElement("div");
+    toast.className = "toast";
+    toast.textContent = text;
+    toast.style.background = bg;
+    toastContainer.appendChild(toast);
+
+    requestAnimationFrame(() => toast.classList.add("show"));
+
+    setTimeout(() => {
+      toast.classList.remove("show");
+      toast.classList.add("hide");
+      setTimeout(() => toast.remove(), 400);
+    }, 1300);
+  }
+
+  // ---------- Modal management ----------
+  function openPopup(name) {
+    Object.values(popups).forEach(p => p.classList.remove("active"));
+    popups[name].classList.add("active");
+    overlay.classList.remove("hidden");
+  }
+
+  function closeOverlay() {
+    overlay.classList.add("hidden");
+    Object.values(popups).forEach(p => p.classList.remove("active"));
+  }
+
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) closeOverlay();
+  });
+
+  // ---------- Deposit / Withdraw ----------
+  function openAmountPopup(kind) {
+    amountTitle.textContent = kind;
+    amountInput.value = "";
+    amountInput.placeholder = "Enter amount";
+    pendingConfirmCallback = kind === "Deposit" ? doDeposit : doWithdraw;
+    openPopup("amount");
+    setTimeout(() => amountInput.focus(), 50);
+  }
+
+  function doDeposit(amount) {
+    state.balance += amount;
+    logTransaction("Deposit", amount);
+    refreshBalance();
+    saveData();
+    pulseBalance("#21bd85");
+    showToast("+ " + formatBalance(amount) + " deposited", "#21bd85");
+  }
+
+  function doWithdraw(amount) {
+    if (amount > state.balance) {
+      showMessagePopup("Insufficient Funds", "You don't have enough balance for this withdrawal.");
+      return;
+    }
+    state.balance -= amount;
+    logTransaction("Withdraw", amount);
+    refreshBalance();
+    saveData();
+    pulseBalance("#ea4b5c");
+    showToast("- " + formatBalance(amount) + " withdrawn", "#ea4b5c");
+  }
+
+  amountConfirm.addEventListener("click", () => {
+    const raw = amountInput.value.trim();
+    const amount = parseFloat(raw);
+    if (!raw || isNaN(amount) || amount <= 0) {
+      amountInput.value = "";
+      amountInput.placeholder = "Enter a valid amount";
+      return;
+    }
+    closeOverlay();
+    if (pendingConfirmCallback) pendingConfirmCallback(amount);
+  });
+
+  amountCancel.addEventListener("click", closeOverlay);
+  amountInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") amountConfirm.click();
+  });
+
+  // ---------- Message popup ----------
+  function showMessagePopup(title, text) {
+    messageTitle.textContent = title;
+    messageText.textContent = text;
+    openPopup("message");
+  }
+  messageOk.addEventListener("click", closeOverlay);
+
+  // ---------- History ----------
+  function openHistory() {
+    historyList.innerHTML = "";
+    if (state.history.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "history-empty";
+      empty.textContent = "No transactions yet";
+      historyList.appendChild(empty);
+    } else {
+      state.history.forEach(({ kind, amount, ts }) => {
+        const row = document.createElement("div");
+        row.className = "history-row";
+        const sign = kind === "Deposit" ? "+" : "-";
+        row.textContent = `${ts}   ${kind}   ${sign}${formatBalance(amount)}`;
+        historyList.appendChild(row);
+      });
+    }
+    openPopup("history");
+  }
+  historyClose.addEventListener("click", closeOverlay);
+
+  // ---------- Settings ----------
+  function openSettings() {
+    settingsInput.value = state.username;
+    const stored = localStorage.getItem(STORAGE_KEY);
+    settingsDebug.innerHTML =
+      `Save key: ${STORAGE_KEY}<br>` +
+      `Data exists: ${stored !== null}<br>` +
+      `Transactions in memory: ${state.history.length}`;
+    openPopup("settings");
+    setTimeout(() => settingsInput.focus(), 50);
+  }
+
+  settingsSave.addEventListener("click", () => {
+    const newName = settingsInput.value.trim();
+    if (newName) {
+      state.username = newName;
+      refreshIdentity();
+      saveData();
+      showToast(`Name updated to ${newName}`, "#e93482");
+    }
+    closeOverlay();
+  });
+  settingsCancel.addEventListener("click", closeOverlay);
+  settingsInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") settingsSave.click();
+  });
+
+  // ---------- Exit ----------
+  function openExitConfirm() {
+    openPopup("exit");
+  }
+  exitCancel.addEventListener("click", closeOverlay);
+  exitConfirm.addEventListener("click", () => {
+    closeOverlay();
+    document.getElementById("app-root").innerHTML =
+      '<div style="display:flex;align-items:center;justify-content:center;height:100vh;' +
+      'font-size:18px;color:#686776;text-align:center;padding:20px;">' +
+      'Thanks for banking with Alli\'s Bank.<br>You can close this tab now.</div>';
+  });
+
+  // ---------- Wire up main buttons ----------
+  document.getElementById("btn-deposit").addEventListener("click", () => openAmountPopup("Deposit"));
+  document.getElementById("btn-withdraw").addEventListener("click", () => openAmountPopup("Withdraw"));
+  document.getElementById("btn-history").addEventListener("click", openHistory);
+  document.getElementById("btn-settings").addEventListener("click", openSettings);
+  document.getElementById("btn-exit").addEventListener("click", openExitConfirm);
+
+  // ---------- Init ----------
+  loadData();
+  refreshIdentity();
+  refreshBalance();
+})();
+
+</script>
+</body>
+</html>
