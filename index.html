@@ -65,63 +65,68 @@ margin: 0;
 flex: 1 1 92%;
 display: flex;
 flex-direction: column;
-padding: 8px 20px 10px;
+padding: 6px 20px 8px;
 min-height: 0;
 overflow-y: auto;
 }
 
 #welcome-block{
 flex: 0 0 auto;
-padding: 2px 0;
+padding: 0 0 4px;
 }
 #welcome-label{
 margin: 0;
-font-size: 16px;
+font-size: 15px;
 color: var(--grey);
 }
 #name-label{
-margin: 2px 0 0;
-font-size: 30px;
+margin: 0;
+font-size: 25px;
 font-weight: 700;
 color: var(--dark);
 }
 
 .card{
 background: var(--card);
-border-radius: 18px;
-padding: 8px 16px;
+border-radius: 14px;
+padding: 6px 16px;
 }
 
-#balance-card{
-flex: 0 0 auto;
-margin: 4px 0 8px;
-}
-#balance-caption{
-margin: 0;
-font-size: 13px;
-color: var(--dark);
-}
-#balance-label{
-margin: 2px 0;
-font-size: 26px;
-font-weight: 700;
-color: var(--green);
-transition: color 0.1s;
-}
-#account-label{
-margin: 0;
-font-size: 12px;
-color: var(--grey);
-}
-
-#btn-block{
+#equal-boxes{
 flex: 1 1 auto;
 display: flex;
 flex-direction: column;
 gap: 6px;
-padding-top: 4px;
-padding-bottom: 8px;
 min-height: 0;
+}
+
+.box-item{
+flex: 1 1 0;
+min-height: 0;
+}
+
+#balance-card{
+display: flex;
+flex-direction: column;
+justify-content: center;
+}
+#balance-caption{
+margin: 0;
+font-size: 11px;
+color: var(--dark);
+}
+#balance-label{
+margin: 1px 0;
+font-size: 20px;
+font-weight: 700;
+color: var(--green);
+transition: color 0.1s;
+line-height: 1.1;
+}
+#account-label{
+margin: 0;
+font-size: 10px;
+color: var(--grey);
 }
 
 .bank-btn{
@@ -314,19 +319,24 @@ word-break: break-word;
 
 <main id="body">
 
-  <section id="balance-card" class="card">
-    <p id="balance-caption">Current Balance</p>
-    <h2 id="balance-label">₱0.00</h2>
-    <p id="account-label">Account: Alli</p>
+  <section id="welcome-block">
+    <p id="welcome-label">Welcome Back</p>
+    <h2 id="name-label">Alli</h2>
   </section>
 
-  <section id="btn-block">
-    <button class="bank-btn" id="btn-deposit">Deposit</button>
-    <button class="bank-btn" id="btn-withdraw">Withdraw</button>
-    <button class="bank-btn" id="btn-history">History</button>
-    <button class="bank-btn" id="btn-settings">Settings</button>
-    <button class="bank-btn exit-btn" id="btn-exit">Exit</button>
-  </section>
+  <div id="equal-boxes">
+    <section id="balance-card" class="card box-item">
+      <p id="balance-caption">Current Balance</p>
+      <h2 id="balance-label">₱0.00</h2>
+      <p id="account-label">Account: Alli</p>
+    </section>
+
+    <button class="bank-btn box-item" id="btn-deposit">Deposit</button>
+    <button class="bank-btn box-item" id="btn-withdraw">Withdraw</button>
+    <button class="bank-btn box-item" id="btn-history">History</button>
+    <button class="bank-btn box-item" id="btn-settings">Settings</button>
+    <button class="bank-btn exit-btn box-item" id="btn-exit">Exit</button>
+  </div>
 
 </main>
 
