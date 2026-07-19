@@ -41,6 +41,77 @@ html, body{
   background: var(--bg);
 }
 
+/* ---------- Lock screen ---------- */
+#lock-screen{
+  position: fixed;
+  inset: 0;
+  background: var(--header);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 20px;
+}
+#lock-screen.hidden{
+  display: none;
+}
+.lock-card{
+  background: var(--white);
+  border-radius: 18px;
+  padding: 28px 22px;
+  width: 100%;
+  max-width: 320px;
+  text-align: center;
+}
+.lock-card h1{
+  margin: 0 0 4px;
+  font-size: 22px;
+  color: var(--dark);
+  letter-spacing: 0.5px;
+}
+.lock-card p{
+  margin: 0 0 18px;
+  font-size: 14px;
+  color: var(--grey);
+}
+#lock-input{
+  width: 100%;
+  height: 46px;
+  border: 1px solid #e3d9df;
+  border-radius: 10px;
+  padding: 0 14px;
+  font-size: 16px;
+  color: var(--dark);
+  background: #fbf9fa;
+  text-align: center;
+  letter-spacing: 2px;
+  margin-bottom: 6px;
+}
+#lock-input:focus{
+  outline: 2px solid var(--btn);
+  border-color: transparent;
+}
+#lock-error{
+  min-height: 18px;
+  font-size: 13px;
+  color: var(--red);
+  margin: 0 0 10px;
+}
+#lock-submit{
+  width: 100%;
+  height: 46px;
+  border: none;
+  border-radius: 10px;
+  background: var(--btn);
+  color: var(--white);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#lock-submit:active{
+  background: var(--btn-down);
+}
+
 /* ---------- Header ---------- */
 #header{
   flex: 0 0 8%;
@@ -304,6 +375,17 @@ html, body{
 </head>
 <body>
 
+  <!-- Lock screen -->
+  <div id="lock-screen">
+    <div class="lock-card">
+      <h1>ALLI'S BANK</h1>
+      <p>Enter password to continue</p>
+      <input type="password" id="lock-input" placeholder="Password" autocomplete="off">
+      <p id="lock-error"></p>
+      <button id="lock-submit">Unlock</button>
+    </div>
+  </div>
+
   <div id="app-root">
 
     <!-- Header -->
@@ -400,15 +482,20 @@ html, body{
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "alli_bank_data";
+  const APP_PASSWORD = "Alli";
 
   const state = {
-    balance: 0,
+    balance: 1000.00,
     username: "Justin",
     history: [] // { kind, amount, ts }
   };
 
   // ---------- DOM refs ----------
+  const lockScreen = document.getElementById("lock-screen");
+  const lockInput = document.getElementById("lock-input");
+  const lockSubmit = document.getElementById("lock-submit");
+  const lockError = document.getElementById("lock-error");
+
   const nameLabel = document.getElementById("name-label");
   const balanceLabel = document.getElementById("balance-label");
   const accountLabel = document.getElementById("account-label");
@@ -446,32 +533,21 @@ html, body{
 
   let pendingConfirmCallback = null;
 
-  // ---------- Persistence ----------
-  function loadData() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const data = JSON.parse(raw);
-      if (typeof data.balance === "number") state.balance = data.balance;
-      if (typeof data.username === "string") state.username = data.username;
-      if (Array.isArray(data.history)) state.history = data.history;
-    } catch (e) {
-      console.warn("[AlliBank] Failed to load save data:", e);
+  // ---------- Lock screen logic ----------
+  function tryUnlock() {
+    if (lockInput.value === APP_PASSWORD) {
+      lockScreen.classList.add("hidden");
+      lockError.textContent = "";
+    } else {
+      lockError.textContent = "Incorrect password. Try again.";
+      lockInput.value = "";
+      lockInput.focus();
     }
   }
-
-  function saveData() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        balance: state.balance,
-        username: state.username,
-        history: state.history
-      }));
-    } catch (e) {
-      console.warn("[AlliBank] Failed to save data:", e);
-      showMessagePopup("Save Failed", "Could not save data: " + e.message);
-    }
-  }
+  lockSubmit.addEventListener("click", tryUnlock);
+  lockInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") tryUnlock();
+  });
 
   // ---------- Helpers ----------
   function formatBalance(v) {
@@ -551,7 +627,6 @@ html, body{
     state.balance += amount;
     logTransaction("Deposit", amount);
     refreshBalance();
-    saveData();
     pulseBalance("#21bd85");
     showToast("+ " + formatBalance(amount) + " deposited", "#21bd85");
   }
@@ -564,7 +639,6 @@ html, body{
     state.balance -= amount;
     logTransaction("Withdraw", amount);
     refreshBalance();
-    saveData();
     pulseBalance("#ea4b5c");
     showToast("- " + formatBalance(amount) + " withdrawn", "#ea4b5c");
   }
@@ -618,10 +692,8 @@ html, body{
   // ---------- Settings ----------
   function openSettings() {
     settingsInput.value = state.username;
-    const stored = localStorage.getItem(STORAGE_KEY);
     settingsDebug.innerHTML =
-      `Save key: ${STORAGE_KEY}<br>` +
-      `Data exists: ${stored !== null}<br>` +
+      `Password protected: yes<br>` +
       `Transactions in memory: ${state.history.length}`;
     openPopup("settings");
     setTimeout(() => settingsInput.focus(), 50);
@@ -632,7 +704,6 @@ html, body{
     if (newName) {
       state.username = newName;
       refreshIdentity();
-      saveData();
       showToast(`Name updated to ${newName}`, "#e93482");
     }
     closeOverlay();
@@ -663,9 +734,9 @@ html, body{
   document.getElementById("btn-exit").addEventListener("click", openExitConfirm);
 
   // ---------- Init ----------
-  loadData();
   refreshIdentity();
   refreshBalance();
+  setTimeout(() => lockInput.focus(), 100);
 })();
 
 </script>
