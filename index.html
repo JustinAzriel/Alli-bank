@@ -19,482 +19,377 @@
   --dark:      #252532;
   --white:     #ffffff;
 }
-
 *{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 html, body{
-  height: 100%;
-  margin: 0;
-  background: var(--bg);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  color: var(--dark);
-  overflow: hidden;
+height: 100%;
+margin: 0;
+background: var(--bg);
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+color: var(--dark);
+overflow: hidden;
 }
 
 #app-root{
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  width: 100vw;
-  max-width: 480px;
-  margin: 0 auto;
-  background: var(--bg);
-}
-
-/* ---------- Lock screen ---------- */
-#lock-screen{
-  position: fixed;
-  inset: 0;
-  background: var(--header);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 200;
-  padding: 20px;
-}
-#lock-screen.hidden{
-  display: none;
-}
-.lock-card{
-  background: var(--white);
-  border-radius: 18px;
-  padding: 28px 22px;
-  width: 100%;
-  max-width: 320px;
-  text-align: center;
-}
-.lock-card h1{
-  margin: 0 0 4px;
-  font-size: 22px;
-  color: var(--dark);
-  letter-spacing: 0.5px;
-}
-.lock-card p{
-  margin: 0 0 18px;
-  font-size: 14px;
-  color: var(--grey);
-}
-#lock-input{
-  width: 100%;
-  height: 46px;
-  border: 1px solid #e3d9df;
-  border-radius: 10px;
-  padding: 0 14px;
-  font-size: 16px;
-  color: var(--dark);
-  background: #fbf9fa;
-  text-align: center;
-  letter-spacing: 2px;
-  margin-bottom: 6px;
-}
-#lock-input:focus{
-  outline: 2px solid var(--btn);
-  border-color: transparent;
-}
-#lock-error{
-  min-height: 18px;
-  font-size: 13px;
-  color: var(--red);
-  margin: 0 0 10px;
-}
-#lock-submit{
-  width: 100%;
-  height: 46px;
-  border: none;
-  border-radius: 10px;
-  background: var(--btn);
-  color: var(--white);
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-}
-#lock-submit:active{
-  background: var(--btn-down);
+display: flex;
+flex-direction: column;
+height: 100vh;
+width: 100vw;
+max-width: 480px;
+margin: 0 auto;
+background: var(--bg);
 }
 
 /* ---------- Header ---------- */
 #header{
-  flex: 0 0 8%;
-  min-height: 56px;
-  background: var(--header);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+flex: 0 0 8%;
+min-height: 56px;
+background: var(--header);
+display: flex;
+align-items: center;
+justify-content: center;
 }
 #header h1{
-  color: var(--white);
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  margin: 0;
+color: var(--white);
+font-size: 22px;
+font-weight: 700;
+letter-spacing: 0.5px;
+margin: 0;
 }
 
 /* ---------- Body ---------- */
 #body{
-  flex: 1 1 92%;
-  display: flex;
-  flex-direction: column;
-  padding: 10px 20px 14px;
-  min-height: 0;
+flex: 1 1 92%;
+display: flex;
+flex-direction: column;
+padding: 8px 20px 10px;
+min-height: 0;
+overflow-y: auto;
 }
 
 #welcome-block{
-  flex: 0 0 auto;
-  padding: 6px 0;
+flex: 0 0 auto;
+padding: 2px 0;
 }
 #welcome-label{
-  margin: 0;
-  font-size: 16px;
-  color: var(--grey);
+margin: 0;
+font-size: 16px;
+color: var(--grey);
 }
 #name-label{
-  margin: 2px 0 0;
-  font-size: 30px;
-  font-weight: 700;
-  color: var(--dark);
+margin: 2px 0 0;
+font-size: 30px;
+font-weight: 700;
+color: var(--dark);
 }
 
 .card{
-  background: var(--card);
-  border-radius: 18px;
-  padding: 14px 16px;
+background: var(--card);
+border-radius: 18px;
+padding: 10px 16px;
 }
 
 #balance-card{
-  flex: 0 0 auto;
-  margin: 8px 0;
+flex: 0 0 auto;
+margin: 4px 0;
 }
 #balance-caption{
-  margin: 0;
-  font-size: 14px;
-  color: var(--dark);
+margin: 0;
+font-size: 14px;
+color: var(--dark);
 }
 #balance-label{
-  margin: 2px 0;
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--green);
-  transition: color 0.1s;
+margin: 2px 0;
+font-size: 28px;
+font-weight: 700;
+color: var(--green);
+transition: color 0.1s;
 }
 #account-label{
-  margin: 0;
-  font-size: 12px;
-  color: var(--grey);
+margin: 0;
+font-size: 12px;
+color: var(--grey);
 }
 
 #btn-block{
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 8px;
-  min-height: 0;
+flex: 1 1 auto;
+display: flex;
+flex-direction: column;
+gap: 6px;
+padding-top: 4px;
+min-height: 0;
 }
 
 .bank-btn{
-  flex: 1 1 0;
-  min-height: 44px;
-  border: none;
-  border-radius: 14px;
-  background: var(--btn);
-  color: var(--white);
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  transform: scale(1);
-  transition: transform 0.06s ease-out, background-color 0.05s;
+flex: 1 1 0;
+min-height: 38px;
+border: none;
+border-radius: 14px;
+background: var(--btn);
+color: var(--white);
+font-size: 16px;
+font-weight: 600;
+cursor: pointer;
+transform: scale(1);
+transition: transform 0.06s ease-out, background-color 0.05s;
 }
 .bank-btn:active{
-  background: var(--btn-down);
-  transform: scale(0.93);
+background: var(--btn-down);
+transform: scale(0.93);
 }
 .exit-btn{
-  background: var(--exit);
+background: var(--exit);
 }
 .exit-btn:active{
-  background: var(--exit-down);
+background: var(--exit-down);
 }
 
 /* ---------- Toast ---------- */
 #toast-container{
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 30px;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-  z-index: 50;
+position: fixed;
+left: 0;
+right: 0;
+bottom: 30px;
+display: flex;
+justify-content: center;
+pointer-events: none;
+z-index: 50;
 }
 .toast{
-  background: var(--green);
-  color: var(--white);
-  font-size: 15px;
-  font-weight: 700;
-  padding: 10px 16px;
-  border-radius: 21px;
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.18s ease-out, transform 0.18s ease-out;
-  white-space: nowrap;
+background: var(--green);
+color: var(--white);
+font-size: 15px;
+font-weight: 700;
+padding: 10px 16px;
+border-radius: 21px;
+opacity: 0;
+transform: translateY(6px);
+transition: opacity 0.18s ease-out, transform 0.18s ease-out;
+white-space: nowrap;
 }
 .toast.show{
-  opacity: 1;
-  transform: translateY(0);
+opacity: 1;
+transform: translateY(0);
 }
 .toast.hide{
-  opacity: 0;
-  transition: opacity 0.35s ease-in;
+opacity: 0;
+transition: opacity 0.35s ease-in;
 }
 
 /* ---------- Modal ---------- */
 #modal-overlay{
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 15, 25, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-  padding: 20px;
+position: fixed;
+inset: 0;
+background: rgba(20, 15, 25, 0.45);
+display: flex;
+align-items: center;
+justify-content: center;
+z-index: 100;
+padding: 20px;
 }
 #modal-overlay.hidden{
-  display: none;
+display: none;
 }
 .popup{
-  display: none;
-  background: var(--white);
-  border-radius: 16px;
-  padding: 20px;
-  width: 100%;
-  max-width: 340px;
-  max-height: 80vh;
-  overflow-y: auto;
+display: none;
+background: var(--white);
+border-radius: 16px;
+padding: 20px;
+width: 100%;
+max-width: 340px;
+max-height: 80vh;
+overflow-y: auto;
 }
 .popup.wide{
-  max-width: 380px;
+max-width: 380px;
 }
 .popup.active{
-  display: block;
+display: block;
 }
 .popup h3{
-  margin: 0 0 14px;
-  font-size: 17px;
-  color: var(--dark);
+margin: 0 0 14px;
+font-size: 17px;
+color: var(--dark);
 }
 
 .popup input[type="text"]{
-  width: 100%;
-  height: 44px;
-  border: 1px solid #e3d9df;
-  border-radius: 10px;
-  padding: 0 12px;
-  font-size: 16px;
-  color: var(--dark);
-  background: #fbf9fa;
-  margin-bottom: 4px;
+width: 100%;
+height: 44px;
+border: 1px solid #e3d9df;
+border-radius: 10px;
+padding: 0 12px;
+font-size: 16px;
+color: var(--dark);
+background: #fbf9fa;
+margin-bottom: 4px;
 }
 .popup input[type="text"]:focus{
-  outline: 2px solid var(--btn);
-  border-color: transparent;
+outline: 2px solid var(--btn);
+border-color: transparent;
 }
 
 .settings-label{
-  display: block;
-  font-size: 14px;
-  color: var(--grey);
-  margin-bottom: 8px;
+display: block;
+font-size: 14px;
+color: var(--grey);
+margin-bottom: 8px;
 }
 
 .popup-btn-row{
-  display: flex;
-  gap: 10px;
-  margin-top: 14px;
+display: flex;
+gap: 10px;
+margin-top: 14px;
 }
 .popup-btn-row.single{
-  justify-content: stretch;
+justify-content: stretch;
 }
 .popup-btn{
-  flex: 1;
-  height: 44px;
-  border: none;
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  background: #e9e7ee;
-  color: var(--dark);
+flex: 1;
+height: 44px;
+border: none;
+border-radius: 10px;
+font-size: 15px;
+font-weight: 600;
+cursor: pointer;
+background: #e9e7ee;
+color: var(--dark);
 }
 .popup-btn.confirm{
-  background: var(--btn);
-  color: var(--white);
+background: var(--btn);
+color: var(--white);
 }
 .popup-btn.exit-confirm{
-  background: var(--exit);
-  color: var(--white);
+background: var(--exit);
+color: var(--white);
 }
 .popup-btn:active{
-  filter: brightness(0.92);
+filter: brightness(0.92);
 }
 
 #message-popup-text{
-  color: var(--dark);
-  font-size: 15px;
-  margin: 0;
+color: var(--dark);
+font-size: 15px;
+margin: 0;
 }
 
 #history-list{
-  max-height: 45vh;
-  overflow-y: auto;
+max-height: 45vh;
+overflow-y: auto;
 }
 .history-row{
-  padding: 8px 0;
-  font-size: 14px;
-  color: var(--dark);
-  border-bottom: 1px solid #f1eaee;
+padding: 8px 0;
+font-size: 14px;
+color: var(--dark);
+border-bottom: 1px solid #f1eaee;
 }
 .history-empty{
-  color: var(--grey);
-  font-size: 14px;
-  padding: 10px 0;
+color: var(--grey);
+font-size: 14px;
+padding: 10px 0;
 }
 
 #settings-debug{
-  margin-top: 14px;
-  font-size: 11px;
-  color: var(--grey);
-  line-height: 1.5;
-  word-break: break-word;
+margin-top: 14px;
+font-size: 11px;
+color: var(--grey);
+line-height: 1.5;
+word-break: break-word;
 }
 
 @media (prefers-reduced-motion: reduce){
-  *{ transition: none !important; animation: none !important; }
+*{ transition: none !important; animation: none !important; }
 }
 
 </style>
 </head>
 <body>
+<div id="app-root">
+<header id="header">
+  <h1>ALLI'S BANK</h1>
+</header>
 
-  <!-- Lock screen -->
-  <div id="lock-screen">
-    <div class="lock-card">
-      <h1>ALLI'S BANK</h1>
-      <p>Enter password to continue</p>
-      <input type="password" id="lock-input" placeholder="Password" autocomplete="off">
-      <p id="lock-error"></p>
-      <button id="lock-submit">Unlock</button>
-    </div>
+<main id="body">
+
+  <section id="welcome-block">
+    <p id="welcome-label">Welcome Back</p>
+    <h2 id="name-label">Alli</h2>
+  </section>
+
+  <section id="balance-card" class="card">
+    <p id="balance-caption">Current Balance</p>
+    <h2 id="balance-label">₱0.00</h2>
+    <p id="account-label">Account: Alli</p>
+  </section>
+
+  <section id="btn-block">
+    <button class="bank-btn" id="btn-deposit">Deposit</button>
+    <button class="bank-btn" id="btn-withdraw">Withdraw</button>
+    <button class="bank-btn" id="btn-history">History</button>
+    <button class="bank-btn" id="btn-settings">Settings</button>
+    <button class="bank-btn exit-btn" id="btn-exit">Exit</button>
+  </section>
+
+</main>
+
+</div>
+<div id="toast-container"></div>
+<div id="modal-overlay" class="hidden">
+<div class="popup" id="amount-popup">
+  <h3 id="amount-popup-title">Deposit</h3>
+  <input type="text" inputmode="decimal" id="amount-input" placeholder="Enter amount">
+  <div class="popup-btn-row">
+    <button class="popup-btn cancel" id="amount-cancel">Cancel</button>
+    <button class="popup-btn confirm" id="amount-confirm">Confirm</button>
   </div>
+</div>
 
-  <div id="app-root">
-
-    <!-- Header -->
-    <header id="header">
-      <h1>ALLI'S BANK</h1>
-    </header>
-
-    <!-- Body -->
-    <main id="body">
-
-      <!-- Welcome block -->
-      <section id="welcome-block">
-        <p id="welcome-label">Welcome Back</p>
-        <h2 id="name-label">Justin</h2>
-      </section>
-
-      <!-- Balance card -->
-      <section id="balance-card" class="card">
-        <p id="balance-caption">Current Balance</p>
-        <h2 id="balance-label">₱0.00</h2>
-        <p id="account-label">Account: Justin</p>
-      </section>
-
-      <!-- Buttons -->
-      <section id="btn-block">
-        <button class="bank-btn" id="btn-deposit">Deposit</button>
-        <button class="bank-btn" id="btn-withdraw">Withdraw</button>
-        <button class="bank-btn" id="btn-history">History</button>
-        <button class="bank-btn" id="btn-settings">Settings</button>
-        <button class="bank-btn exit-btn" id="btn-exit">Exit</button>
-      </section>
-
-    </main>
+<div class="popup" id="message-popup">
+  <h3 id="message-popup-title">Notice</h3>
+  <p id="message-popup-text"></p>
+  <div class="popup-btn-row single">
+    <button class="popup-btn confirm" id="message-ok">OK</button>
   </div>
+</div>
 
-  <!-- Toast container -->
-  <div id="toast-container"></div>
-
-  <!-- Generic modal overlay -->
-  <div id="modal-overlay" class="hidden">
-
-    <!-- Amount entry popup (deposit / withdraw) -->
-    <div class="popup" id="amount-popup">
-      <h3 id="amount-popup-title">Deposit</h3>
-      <input type="text" inputmode="decimal" id="amount-input" placeholder="Enter amount">
-      <div class="popup-btn-row">
-        <button class="popup-btn cancel" id="amount-cancel">Cancel</button>
-        <button class="popup-btn confirm" id="amount-confirm">Confirm</button>
-      </div>
-    </div>
-
-    <!-- Message popup (errors / insufficient funds) -->
-    <div class="popup" id="message-popup">
-      <h3 id="message-popup-title">Notice</h3>
-      <p id="message-popup-text"></p>
-      <div class="popup-btn-row single">
-        <button class="popup-btn confirm" id="message-ok">OK</button>
-      </div>
-    </div>
-
-    <!-- History popup -->
-    <div class="popup wide" id="history-popup">
-      <h3>Transaction History</h3>
-      <div id="history-list"></div>
-      <div class="popup-btn-row single">
-        <button class="popup-btn confirm" id="history-close">Close</button>
-      </div>
-    </div>
-
-    <!-- Settings popup -->
-    <div class="popup wide" id="settings-popup">
-      <h3>Settings</h3>
-      <label class="settings-label">Change display name</label>
-      <input type="text" id="settings-input">
-      <div class="popup-btn-row">
-        <button class="popup-btn cancel" id="settings-cancel">Cancel</button>
-        <button class="popup-btn confirm" id="settings-save">Save</button>
-      </div>
-      <p id="settings-debug"></p>
-    </div>
-
-    <!-- Exit confirm popup -->
-    <div class="popup" id="exit-popup">
-      <h3>Are you sure you want to exit?</h3>
-      <div class="popup-btn-row">
-        <button class="popup-btn cancel" id="exit-cancel">Cancel</button>
-        <button class="popup-btn exit-confirm" id="exit-confirm">Exit</button>
-      </div>
-    </div>
-
+<div class="popup wide" id="history-popup">
+  <h3>Transaction History</h3>
+  <div id="history-list"></div>
+  <div class="popup-btn-row single">
+    <button class="popup-btn confirm" id="history-close">Close</button>
   </div>
+</div>
 
-  <script>
+<div class="popup wide" id="settings-popup">
+  <h3>Settings</h3>
+  <label class="settings-label">Change display name</label>
+  <input type="text" id="settings-input">
+  <div class="popup-btn-row">
+    <button class="popup-btn cancel" id="settings-cancel">Cancel</button>
+    <button class="popup-btn confirm" id="settings-save">Save</button>
+  </div>
+  <p id="settings-debug"></p>
+</div>
+
+<div class="popup" id="exit-popup">
+  <h3>Are you sure you want to exit?</h3>
+  <div class="popup-btn-row">
+    <button class="popup-btn cancel" id="exit-cancel">Cancel</button>
+    <button class="popup-btn exit-confirm" id="exit-confirm">Exit</button>
+  </div>
+</div>
+
+</div>
+<script>
 (function () {
   "use strict";
 
-  const APP_PASSWORD = "Alli";
+  const STORAGE_KEY = "alli_bank_data";
 
   const state = {
     balance: 1000.00,
-    username: "Justin",
+    username: "Alli",
     history: [] // { kind, amount, ts }
   };
-
-  // ---------- DOM refs ----------
-  const lockScreen = document.getElementById("lock-screen");
-  const lockInput = document.getElementById("lock-input");
-  const lockSubmit = document.getElementById("lock-submit");
-  const lockError = document.getElementById("lock-error");
 
   const nameLabel = document.getElementById("name-label");
   const balanceLabel = document.getElementById("balance-label");
@@ -533,23 +428,32 @@ html, body{
 
   let pendingConfirmCallback = null;
 
-  // ---------- Lock screen logic ----------
-  function tryUnlock() {
-    if (lockInput.value === APP_PASSWORD) {
-      lockScreen.classList.add("hidden");
-      lockError.textContent = "";
-    } else {
-      lockError.textContent = "Incorrect password. Try again.";
-      lockInput.value = "";
-      lockInput.focus();
+  function loadData() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (typeof data.balance === "number") state.balance = data.balance;
+      if (typeof data.username === "string") state.username = data.username;
+      if (Array.isArray(data.history)) state.history = data.history;
+    } catch (e) {
+      console.warn("[AlliBank] Failed to load save data:", e);
     }
   }
-  lockSubmit.addEventListener("click", tryUnlock);
-  lockInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") tryUnlock();
-  });
 
-  // ---------- Helpers ----------
+  function saveData() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        balance: state.balance,
+        username: state.username,
+        history: state.history
+      }));
+    } catch (e) {
+      console.warn("[AlliBank] Failed to save data:", e);
+      showMessagePopup("Save Failed", "Could not save data: " + e.message);
+    }
+  }
+
   function formatBalance(v) {
     return "\u20B1" + v.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
@@ -574,13 +478,11 @@ html, body{
   function pulseBalance(color) {
     balanceLabel.style.transition = "none";
     balanceLabel.style.color = color;
-    // force reflow so the transition re-applies
     void balanceLabel.offsetWidth;
     balanceLabel.style.transition = "color 0.45s ease-out";
     balanceLabel.style.color = "#21bd85";
   }
 
-  // ---------- Toasts ----------
   function showToast(text, bg) {
     const toast = document.createElement("div");
     toast.className = "toast";
@@ -597,7 +499,6 @@ html, body{
     }, 1300);
   }
 
-  // ---------- Modal management ----------
   function openPopup(name) {
     Object.values(popups).forEach(p => p.classList.remove("active"));
     popups[name].classList.add("active");
@@ -613,7 +514,6 @@ html, body{
     if (e.target === overlay) closeOverlay();
   });
 
-  // ---------- Deposit / Withdraw ----------
   function openAmountPopup(kind) {
     amountTitle.textContent = kind;
     amountInput.value = "";
@@ -627,6 +527,7 @@ html, body{
     state.balance += amount;
     logTransaction("Deposit", amount);
     refreshBalance();
+    saveData();
     pulseBalance("#21bd85");
     showToast("+ " + formatBalance(amount) + " deposited", "#21bd85");
   }
@@ -639,6 +540,7 @@ html, body{
     state.balance -= amount;
     logTransaction("Withdraw", amount);
     refreshBalance();
+    saveData();
     pulseBalance("#ea4b5c");
     showToast("- " + formatBalance(amount) + " withdrawn", "#ea4b5c");
   }
@@ -660,7 +562,6 @@ html, body{
     if (e.key === "Enter") amountConfirm.click();
   });
 
-  // ---------- Message popup ----------
   function showMessagePopup(title, text) {
     messageTitle.textContent = title;
     messageText.textContent = text;
@@ -668,7 +569,6 @@ html, body{
   }
   messageOk.addEventListener("click", closeOverlay);
 
-  // ---------- History ----------
   function openHistory() {
     historyList.innerHTML = "";
     if (state.history.length === 0) {
@@ -681,7 +581,8 @@ html, body{
         const row = document.createElement("div");
         row.className = "history-row";
         const sign = kind === "Deposit" ? "+" : "-";
-        row.textContent = `${ts}   ${kind}   ${sign}${formatBalance(amount)}`;
+        const label = kind === "Deposit" ? "Deposited" : "Withdrawn";
+        row.textContent = `${label}   ${sign}${formatBalance(amount)}   ${ts}`;
         historyList.appendChild(row);
       });
     }
@@ -689,11 +590,12 @@ html, body{
   }
   historyClose.addEventListener("click", closeOverlay);
 
-  // ---------- Settings ----------
   function openSettings() {
     settingsInput.value = state.username;
+    const stored = localStorage.getItem(STORAGE_KEY);
     settingsDebug.innerHTML =
-      `Password protected: yes<br>` +
+      `Save key: ${STORAGE_KEY}<br>` +
+      `Data exists: ${stored !== null}<br>` +
       `Transactions in memory: ${state.history.length}`;
     openPopup("settings");
     setTimeout(() => settingsInput.focus(), 50);
@@ -704,6 +606,7 @@ html, body{
     if (newName) {
       state.username = newName;
       refreshIdentity();
+      saveData();
       showToast(`Name updated to ${newName}`, "#e93482");
     }
     closeOverlay();
@@ -713,7 +616,6 @@ html, body{
     if (e.key === "Enter") settingsSave.click();
   });
 
-  // ---------- Exit ----------
   function openExitConfirm() {
     openPopup("exit");
   }
@@ -726,17 +628,15 @@ html, body{
       'Thanks for banking with Alli\'s Bank.<br>You can close this tab now.</div>';
   });
 
-  // ---------- Wire up main buttons ----------
   document.getElementById("btn-deposit").addEventListener("click", () => openAmountPopup("Deposit"));
   document.getElementById("btn-withdraw").addEventListener("click", () => openAmountPopup("Withdraw"));
   document.getElementById("btn-history").addEventListener("click", openHistory);
   document.getElementById("btn-settings").addEventListener("click", openSettings);
   document.getElementById("btn-exit").addEventListener("click", openExitConfirm);
 
-  // ---------- Init ----------
+  loadData();
   refreshIdentity();
   refreshBalance();
-  setTimeout(() => lockInput.focus(), 100);
 })();
 
 </script>
